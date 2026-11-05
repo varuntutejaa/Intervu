@@ -33,6 +33,7 @@
 - [Environment variables](#environment-variables)
 - [API reference](#api-reference)
 - [Testing](#testing)
+- [Deployment](#deployment)
 - [Security notes](#security-notes)
 - [Known limitations](#known-limitations)
 
@@ -498,6 +499,12 @@ Unit tests are colocated with the code they cover (`src/**/*.test.ts`) and run a
 - `Pager.test.tsx` — a real component test (render, click, assert the callback args) covering the shared pagination control every list page uses, including its boundary-disabling at page 1 / the last page
 - `format.test.ts` — the rupee/lakh salary formatting, including the crore-scale digit-grouping case
 - `jobs/schema.test.ts` — the job-form-to-API-payload transform: skills string splitting/trimming, empty-string-to-`null` coercion for optional fields, salary string-to-number conversion
+
+## Deployment
+
+- **Backend — Render** web service `intervu-backend` (root directory `backend/`). Build: `npm ci --include=dev && npm run build && npm run ingest` (the RAG index is built at deploy time); start: `npm start`; health check: `/api/health`. Auto-deploys on pushes to `main` that touch `backend/**`. Env vars are set in the Render dashboard (`DATABASE_URL`, `DB_SSL=true`, `JWT_SECRET`, `GROQ_API_KEY`, `CORS_ORIGIN`/`PUBLIC_URL` = the frontend URL, `NODE_ENV=production`).
+- **Frontend — Vercel** project `intervu`, deployed from `frontend/` with `vercel deploy --prod`. `frontend/vercel.json` proxies `/api/*` to the Render backend, so the frontend and API share one origin and the auth cookie works without CORS. If the backend URL changes, update it there.
+- **Database — Supabase** Postgres, connected via `DATABASE_URL` (session pooler connection string). Apply the schema with `npm run db:init` from `backend/` with that URL in `.env`.
 
 ## Security notes
 
