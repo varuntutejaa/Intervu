@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Request, Response } from "express";
 import { HttpError, unauthorized } from "../lib/httpError.js";
+import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "../lib/loginLimiter.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import { getRolesForSub, resolveActiveRole } from "../lib/profiles.js";
 import { clearAuthCookie, getAuthUser, setAuthCookie } from "../middleware/auth.js";
@@ -35,9 +36,17 @@ export async function signup(res: Response, rawInput: unknown): Promise<{ user: 
 export async function login(res: Response, rawInput: unknown): Promise<{ user: PublicUser }> {
   const { email, password, role } = loginSchema.parse(rawInput);
 
+  if (isLoginBlocked(email)) {
+    throw new HttpError(429, "Too many failed attempts. Try again in 15 minutes.");
+  }
+
   const row = await findUserByEmail(email);
   const valid = await verifyPassword(password, row?.password_hash ?? (await dummyHashPromise));
-  if (!row || !valid) throw new HttpError(401, "Incorrect email or password.");
+  if (!row || !valid) {
+    recordLoginFailure(email);
+    throw new HttpError(401, "Incorrect email or password.");
+  }
+  clearLoginFailures(email);
 
   const user = { sub: row.sub, email: row.email, name: row.name ?? undefined };
 

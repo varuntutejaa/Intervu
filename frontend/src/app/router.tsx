@@ -1,17 +1,16 @@
+import type { ComponentType } from "react";
 import { Navigate, Outlet, createBrowserRouter } from "react-router-dom";
 import { useSessionQuery } from "../features/auth/api";
-import LoginPage from "../features/auth/pages/LoginPage";
-import SignupPage from "../features/auth/pages/SignupPage";
-import ViewCandidatesPage from "../features/candidates/pages/ViewCandidatesPage";
-import LandingPage from "../features/landing/pages/LandingPage";
-import ApplicationsPage from "../features/applications/pages/ApplicationsPage";
-import JobDetailPage from "../features/jobs/pages/JobDetailPage";
 import JobsPage from "../features/jobs/pages/JobsPage";
-import PostJobPage from "../features/jobs/pages/PostJobPage";
-import ProfilePage from "../features/profile/pages/ProfilePage";
-import ProfileSetupPage from "../features/profile/pages/ProfileSetupPage";
-import RecruiterDashboardPage from "../features/recruiter-dashboard/pages/RecruiterDashboardPage";
 import type { Role } from "../types";
+
+// Every page except the jobs board (the landing page) is split into its own
+// chunk and fetched on first visit, so the initial download only carries
+// what "/" needs. React Router keeps the current page on screen while the
+// next one loads.
+function page(load: () => Promise<{ default: ComponentType }>) {
+  return async () => ({ Component: (await load()).default });
+}
 
 function FullPageLoader() {
   return (
@@ -55,7 +54,9 @@ function RequireRole({ role }: { role: Role }) {
 // for routes that are actually guarded.
 function HomeRoute() {
   const { data: session, isPending } = useSessionQuery();
-  if (isPending) return <FullPageLoader />;
+  // Render the jobs board straight away instead of waiting on the session
+  // check, so its own data requests run in parallel with /api/auth/me.
+  if (isPending) return <JobsPage />;
   if (session?.role && !session.roles.includes(session.role)) {
     return <Navigate to={`/profile-setup?role=${session.role}`} replace />;
   }
@@ -67,28 +68,28 @@ function HomeRoute() {
 
 export const router = createBrowserRouter([
   { path: "/", element: <HomeRoute /> },
-  { path: "/assistant", element: <LandingPage /> },
+  { path: "/assistant", lazy: page(() => import("../features/landing/pages/LandingPage")) },
   { path: "/jobs", element: <JobsPage /> },
-  { path: "/jobs/:id", element: <JobDetailPage /> },
-  { path: "/login", element: <LoginPage /> },
-  { path: "/signup", element: <SignupPage /> },
+  { path: "/jobs/:id", lazy: page(() => import("../features/jobs/pages/JobDetailPage")) },
+  { path: "/login", lazy: page(() => import("../features/auth/pages/LoginPage")) },
+  { path: "/signup", lazy: page(() => import("../features/auth/pages/SignupPage")) },
   {
     element: <RequireAuth />,
     children: [
-      { path: "/profile-setup", element: <ProfileSetupPage /> },
-      { path: "/profile", element: <ProfilePage /> },
+      { path: "/profile-setup", lazy: page(() => import("../features/profile/pages/ProfileSetupPage")) },
+      { path: "/profile", lazy: page(() => import("../features/profile/pages/ProfilePage")) },
     ],
   },
   {
     element: <RequireRole role="candidate" />,
-    children: [{ path: "/applications", element: <ApplicationsPage /> }],
+    children: [{ path: "/applications", lazy: page(() => import("../features/applications/pages/ApplicationsPage")) }],
   },
   {
     element: <RequireRole role="recruiter" />,
     children: [
-      { path: "/recruiter/dashboard", element: <RecruiterDashboardPage /> },
-      { path: "/recruiter/post-job", element: <PostJobPage /> },
-      { path: "/recruiter/candidates", element: <ViewCandidatesPage /> },
+      { path: "/recruiter/dashboard", lazy: page(() => import("../features/recruiter-dashboard/pages/RecruiterDashboardPage")) },
+      { path: "/recruiter/post-job", lazy: page(() => import("../features/jobs/pages/PostJobPage")) },
+      { path: "/recruiter/candidates", lazy: page(() => import("../features/candidates/pages/ViewCandidatesPage")) },
     ],
   },
   { path: "*", element: <Navigate to="/" replace /> },

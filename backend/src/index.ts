@@ -8,7 +8,7 @@ import express from "express";
 import { pinoHttp } from "pino-http";
 import type { Request } from "express";
 import swaggerUi from "swagger-ui-express";
-import { pool } from "./lib/db.js";
+import { pool, warmPool } from "./lib/db.js";
 import { logger } from "./lib/logger.js";
 import { asyncHandler } from "./middleware/asyncHandler.js";
 import { errorHandler } from "./middleware/errorHandler.js";
@@ -94,4 +94,5 @@ app.use(errorHandler);
 
 app.listen(port, () => {
   logger.info(`API listening on http://localhost:${port}`);
+  void warmPool();
 });
