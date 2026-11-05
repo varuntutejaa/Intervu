@@ -571,7 +571,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Current session — user, active role, and every role this account has set up",
+        "summary": "Current session — user, active role, and every role this account has set up; data is null when logged out",
         "security": [
           {
             "cookieAuth": []
@@ -601,9 +601,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
           }
         }
       }

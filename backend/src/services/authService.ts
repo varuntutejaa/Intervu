@@ -64,9 +64,13 @@ export function logout(res: Response): { status: string } {
   return { status: "ok" };
 }
 
-export async function me(req: Request): Promise<{ user: PublicUser; role: string | null; roles: string[] }> {
+// Returns null for a logged-out visitor instead of a 401: "nobody is logged
+// in" is a normal answer here, and every page load asks it.
+export async function me(
+  req: Request,
+): Promise<{ user: PublicUser; role: string | null; roles: string[] } | null> {
   const authUser = getAuthUser(req);
-  if (!authUser) throw unauthorized();
+  if (!authUser) return null;
 
   const roles = await getRolesForSub(authUser.sub);
   return {

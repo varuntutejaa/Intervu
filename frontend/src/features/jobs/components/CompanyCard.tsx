@@ -72,3 +72,27 @@ export function CompanyCard({ company, onOpen }: { company: TrendingCompany; onO
     </div>
   );
 }
+
+// Same outer box as CompanyCard (padding, logo row, two text lines, a pill
+// row), used while trending companies load.
+export function CompanyCardSkeleton() {
+  return (
+    <div className="animate-pulse rounded-xl border border-black/10 bg-white p-6 shadow-sm">
+      <div className="flex items-start gap-3">
+        <div className="h-10 w-10 shrink-0 rounded-lg bg-black/10" />
+        <div className="min-w-0 flex-1 space-y-2 pt-0.5">
+          <div className="h-4 w-2/3 rounded bg-black/10" />
+          <div className="h-3 w-1/3 rounded bg-black/10" />
+        </div>
+      </div>
+      <div className="mt-3 space-y-2">
+        <div className="h-3.5 w-full rounded bg-black/10" />
+        <div className="h-3.5 w-4/5 rounded bg-black/10" />
+      </div>
+      <div className="mt-3 flex gap-1.5">
+        <div className="h-6 w-28 rounded-full bg-black/10" />
+        <div className="h-6 w-24 rounded-full bg-black/10" />
+      </div>
+    </div>
+  );
+}

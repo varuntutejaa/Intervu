@@ -1,13 +1,15 @@
-@import "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap";
+/* Self-hosted (bundled, cached with the app) rather than fetched from Google
+   Fonts, which blocked the first paint on a separate origin. */
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
 
 /* One font for the whole app — font-grotesk/font-fustat/font-aurora are
    kept as distinct Tailwind classes (so call sites don't need touching),
    but all three now resolve to the same face used on login/signup. */
 @theme {
-  --font-grotesk: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-fustat: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-aurora: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-grotesk: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-fustat: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-aurora: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   /* Light theme: subtle recessed-surface gray for inputs/selects (was a
      near-black #1a1a1a when the app was dark-themed). */
   --color-brand-gray: #f3f4f6;
@@ -19,6 +21,6 @@
 }
 
 body {
-  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   background-color: #ffffff;
 }

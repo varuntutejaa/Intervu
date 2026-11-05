@@ -441,7 +441,7 @@ Every response is wrapped in a consistent envelope: `{ success: true, data: <pay
 | GET | `/auth/google/start` | — | Kick off OAuth redirect |
 | GET | `/auth/google/callback` | — | OAuth callback — resolves to the same account as a password login under the same email (see [Security notes](#security-notes)), sets the auth cookie |
 | POST | `/auth/logout` | JWT | Clear the auth cookie |
-| GET | `/auth/me` | JWT | Current user, active role, and all roles the account has |
+| GET | `/auth/me` | — | Current user, active role, and all roles the account has — `null` when logged out |
 | POST | `/auth/switch-role` | JWT | Change which profile (candidate/recruiter) is active |
 | GET | `/profile` | JWT | Fetch the active (or `?role=`) profile |
 | POST | `/profile` | JWT | Create/update a profile for a given role |

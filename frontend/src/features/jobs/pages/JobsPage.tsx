@@ -6,7 +6,7 @@ import { NavBar } from "../../../components/chrome/NavBar";
 import { useSessionQuery } from "../../auth/api";
 import { useAppliedJobIdsQuery, useApplyToJobMutation } from "../../applications/api";
 import { useJobsQuery, useTrendingCompaniesQuery } from "../api";
-import { CompanyCard } from "../components/CompanyCard";
+import { CompanyCard, CompanyCardSkeleton } from "../components/CompanyCard";
 import { FaqSection } from "../components/FaqSection";
 import { JobCard } from "../components/JobCard";
 import { JobCardSkeleton } from "../components/JobCardSkeleton";
@@ -197,17 +197,21 @@ export default function JobsPage() {
         )}
 
         <div className="min-w-0 flex-1 pt-10">
-          {trendingCompanies.length > 0 && (
+          {/* Placeholders hold the section's space while it loads, so the
+              job list below doesn't jump down when the cards arrive. */}
+          {(trendingCompaniesQuery.isPending || trendingCompanies.length > 0) && (
             <div className="mb-10">
               <h2 className="font-fustat text-lg font-bold text-black">Trending companies hiring now</h2>
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {trendingCompanies.map((company) => (
-                  <CompanyCard
-                    key={company.company}
-                    company={company}
-                    onOpen={() => handleCompanyClick(company.company)}
-                  />
-                ))}
+                {trendingCompaniesQuery.isPending
+                  ? Array.from({ length: 4 }).map((_, i) => <CompanyCardSkeleton key={i} />)
+                  : trendingCompanies.map((company) => (
+                      <CompanyCard
+                        key={company.company}
+                        company={company}
+                        onOpen={() => handleCompanyClick(company.company)}
+                      />
+                    ))}
               </div>
             </div>
           )}

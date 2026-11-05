@@ -106,12 +106,12 @@ describe("authService — login", () => {
   });
 });
 
-describe("authService — me / switchRole require authentication", () => {
+describe("authService — me / switchRole without a session", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("me() 401s when there's no session", async () => {
+  it("me() returns null (not an error) when there's no session", async () => {
     vi.mocked(authModule.getAuthUser).mockReturnValue(null);
-    await expect(me({} as Request)).rejects.toMatchObject({ status: 401 });
+    await expect(me({} as Request)).resolves.toBeNull();
   });
 
   it("switchRole() 401s when there's no session", () => {
