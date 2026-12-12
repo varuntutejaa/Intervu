@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import type { ApplicationStatus } from "../lib/applicationStatus.js";
-import { badRequest, forbidden, notFound } from "../lib/httpError.js";
+import { badRequest, conflict, forbidden, notFound } from "../lib/httpError.js";
 import { buildPaginated, parsePagination, type Paginated } from "../lib/pagination.js";
 import { requireRole } from "../middleware/requireRole.js";
 import * as applicationsRepo from "../repositories/applicationsRepository.js";
@@ -54,9 +54,9 @@ export async function create(req: Request, rawInput: unknown): Promise<{ status:
   // Applying to a real posting on the platform.
   if (body.jobId !== undefined && body.jobId !== null) {
     const { jobId, resumeId } = jobApplicationSchema.parse(body);
-    if (!(await applicationsRepo.jobExists(jobId))) {
-      throw notFound("That job no longer exists.");
-    }
+    const jobStatus = await applicationsRepo.findJobStatus(jobId);
+    if (jobStatus === undefined) throw notFound("That job no longer exists.");
+    if (jobStatus !== "open") throw conflict("This job is no longer accepting applications.");
     const owner = await findResumeOwner(resumeId);
     if (owner === undefined) throw notFound("That resume no longer exists.");
     if (owner !== user.sub) throw forbidden("That's not your resume.");

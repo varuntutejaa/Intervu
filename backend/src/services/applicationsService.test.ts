@@ -14,7 +14,7 @@ vi.mock("../repositories/applicationsRepository.js", () => ({
   updateApplication: vi.fn(),
   findApplications: vi.fn(),
   countApplications: vi.fn(),
-  jobExists: vi.fn(),
+  findJobStatus: vi.fn(),
   insertJobApplication: vi.fn(),
   insertManualApplication: vi.fn(),
 }));
@@ -94,13 +94,24 @@ describe("applicationsService — candidate self-service restrictions on real po
 describe("applicationsService.create — resume ownership on apply", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(applicationsRepo.jobExists).mockResolvedValue(true);
+    vi.mocked(applicationsRepo.findJobStatus).mockResolvedValue("open");
     vi.mocked(applicationsRepo.insertJobApplication).mockResolvedValue(true);
   });
 
   it("rejects applying to a job with no resumeId", async () => {
     await expect(create(fakeReq, { jobId: 5 })).rejects.toThrow("Pick a resume to apply with.");
     expect(applicationsRepo.insertJobApplication).not.toHaveBeenCalled();
+  });
+
+  it("rejects applying to a closed job", async () => {
+    vi.mocked(applicationsRepo.findJobStatus).mockResolvedValue("closed");
+    await expect(create(fakeReq, { jobId: 5, resumeId: 9 })).rejects.toMatchObject({ status: 409 });
+    expect(applicationsRepo.insertJobApplication).not.toHaveBeenCalled();
+  });
+
+  it("404s applying to a job that doesn't exist", async () => {
+    vi.mocked(applicationsRepo.findJobStatus).mockResolvedValue(undefined);
+    await expect(create(fakeReq, { jobId: 5, resumeId: 9 })).rejects.toMatchObject({ status: 404 });
   });
 
   it("attaches a resumeId that belongs to this candidate", async () => {

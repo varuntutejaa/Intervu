@@ -37,6 +37,23 @@ describe("errorHandler", () => {
     expect(res.body).toEqual({ success: false, error: "You didn't post this job." });
   });
 
+  it.each([
+    ["malformed JSON body", { type: "entity.parse.failed" }, 400],
+    ["oversized body", { type: "entity.too.large" }, 413],
+    ["out-of-range integer", { code: "22003" }, 400],
+    ["unparseable date", { code: "22007" }, 400],
+    ["refused database connection", { code: "ECONNREFUSED" }, 503],
+    ["paused Supabase project", { code: "XX000", message: "(ENOTFOUND) tenant/user postgres.abc not found" }, 503],
+    ["pool connect timeout", { message: "timeout exceeded when trying to connect" }, 503],
+    ["other internal database error", { code: "XX000", message: "internal" }, 500],
+  ])("maps %s to the right status", (_name, props, status) => {
+    const res = fakeRes();
+    errorHandler(Object.assign(new Error(), props), { path: "/api/x" } as Request, res, vi.fn());
+
+    expect(res.status).toHaveBeenCalledWith(status);
+    expect(res.body).toMatchObject({ success: false });
+  });
+
   it("collapses an unrecognized error to a generic 500 (never leaks internals)", () => {
     const res = fakeRes();
     errorHandler(new Error("some internal detail"), { path: "/api/x" } as Request, res, vi.fn());

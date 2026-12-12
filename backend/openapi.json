@@ -447,10 +447,26 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Liveness/DB-connectivity check",
+        "summary": "Liveness check (does not touch the database)",
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/health/db": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Readiness check, including database connectivity",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "503": {
+            "description": "Database unavailable"
           }
         }
       }
@@ -1929,6 +1945,9 @@
           },
           "404": {
             "description": "That job no longer exists"
+          },
+          "409": {
+            "description": "That job is closed to new applications"
           }
         }
       }

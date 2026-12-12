@@ -82,9 +82,10 @@ export async function findRecentActivity(candidateSub: string, limit: number) {
   return result.rows;
 }
 
-export async function jobExists(jobId: number): Promise<boolean> {
-  const result = await pool.query("SELECT 1 FROM jobs WHERE id = $1", [jobId]);
-  return (result.rowCount ?? 0) > 0;
+// undefined when there's no such job.
+export async function findJobStatus(jobId: number): Promise<string | undefined> {
+  const result = await pool.query<{ status: string }>("SELECT status FROM jobs WHERE id = $1", [jobId]);
+  return result.rows[0]?.status;
 }
 
 export async function insertJobApplication(

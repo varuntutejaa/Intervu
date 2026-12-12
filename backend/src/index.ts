@@ -9,6 +9,7 @@ import { pinoHttp } from "pino-http";
 import type { Request } from "express";
 import swaggerUi from "swagger-ui-express";
 import { pool, warmPool } from "./lib/db.js";
+import { notFound } from "./lib/httpError.js";
 import { logger } from "./lib/logger.js";
 import { asyncHandler } from "./middleware/asyncHandler.js";
 import { errorHandler } from "./middleware/errorHandler.js";
@@ -45,7 +46,7 @@ app.use(cookieParser());
 app.use(
   pinoHttp({
     logger,
-    autoLogging: { ignore: (req: Request) => req.url === "/api/health" },
+    autoLogging: { ignore: (req: Request) => req.url?.startsWith("/api/health") ?? false },
     // Resumes/avatars ride along as base64 in profile payloads — never let
     // those (or auth credentials) end up in a log line.
     redact: [
@@ -80,13 +81,23 @@ app.use("/api/chat", chatRouter);
 app.use("/api/resume", resumeRouter);
 app.use("/api/resumes", resumesRouter);
 
+// Liveness: Render polls this and stops routing traffic to the service when it
+// fails, so it must not depend on the database. Otherwise a database outage
+// leaves every request hanging instead of getting a prompt 503.
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok" });
+});
+
+// Readiness: use this one to check that the database is reachable too.
 app.get(
-  "/api/health",
+  "/api/health/db",
   asyncHandler(async (_req, res) => {
     await pool.query("SELECT 1");
     res.json({ status: "ok" });
   }),
 );
+
+app.use("/api", (_req, _res, next) => next(notFound("No such endpoint.")));
 
 // Must be registered after every route — Express only routes an error to a
 // 4-arg middleware, and only the last one registered wins.

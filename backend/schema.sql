@@ -90,35 +90,32 @@ ALTER TABLE applications ADD COLUMN IF NOT EXISTS position_title TEXT;
 -- (Applied -> Interview Scheduled -> Technical Round -> HR Round ->
 -- Offer Received / Rejected). Postgres can't drop/rename enum values
 -- in place, so this builds a new type, migrates the column across
--- (mapping old labels to their closest new stage), then swaps the name in
--- — safe to re-run since the USING mapping also passes new-format values
--- through unchanged.
+-- (mapping old labels to their closest new stage), then swaps the name in.
+-- Runs only while the old type is still in place: repeating it on a migrated
+-- database would reset statuses added later (Withdrawn) to Applied.
 DO $$ BEGIN
-  CREATE TYPE application_status_v2 AS ENUM (
-    'Applied', 'Interview Scheduled', 'Technical Round', 'HR Round', 'Offer Received', 'Rejected'
-  );
-EXCEPTION
-  WHEN duplicate_object THEN NULL;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_enum
+    WHERE enumtypid = 'application_status'::regtype AND enumlabel = 'Interview Scheduled'
+  ) THEN
+    CREATE TYPE application_status_v2 AS ENUM (
+      'Applied', 'Interview Scheduled', 'Technical Round', 'HR Round', 'Offer Received', 'Rejected'
+    );
+    ALTER TABLE applications ALTER COLUMN status DROP DEFAULT;
+    ALTER TABLE applications ALTER COLUMN status TYPE application_status_v2 USING (
+      CASE status::text
+        WHEN 'Scheduled' THEN 'Interview Scheduled'
+        WHEN 'Interviewing' THEN 'Technical Round'
+        WHEN 'Offer' THEN 'Offer Received'
+        WHEN 'Rejected' THEN 'Rejected'
+        ELSE 'Applied'
+      END
+    )::application_status_v2;
+    ALTER TABLE applications ALTER COLUMN status SET DEFAULT 'Applied';
+    DROP TYPE application_status;
+    ALTER TYPE application_status_v2 RENAME TO application_status;
+  END IF;
 END $$;
-
-ALTER TABLE applications ALTER COLUMN status DROP DEFAULT;
-ALTER TABLE applications ALTER COLUMN status TYPE application_status_v2 USING (
-  CASE status::text
-    WHEN 'Scheduled' THEN 'Interview Scheduled'
-    WHEN 'Interviewing' THEN 'Technical Round'
-    WHEN 'Offer' THEN 'Offer Received'
-    WHEN 'Applied' THEN 'Applied'
-    WHEN 'Rejected' THEN 'Rejected'
-    WHEN 'Interview Scheduled' THEN 'Interview Scheduled'
-    WHEN 'Technical Round' THEN 'Technical Round'
-    WHEN 'HR Round' THEN 'HR Round'
-    WHEN 'Offer Received' THEN 'Offer Received'
-    ELSE 'Applied'
-  END
-)::application_status_v2;
-ALTER TABLE applications ALTER COLUMN status SET DEFAULT 'Applied';
-DROP TYPE IF EXISTS application_status;
-ALTER TYPE application_status_v2 RENAME TO application_status;
 
 -- A candidate can withdraw their own application to a real posting (see
 -- applications.ts's PATCH /:id/withdraw) instead of deleting the row
