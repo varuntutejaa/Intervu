@@ -502,9 +502,9 @@ Unit tests are colocated with the code they cover (`src/**/*.test.ts`) and run a
 
 ## Deployment
 
-- **Backend — Render** web service `intervu-api` in the Singapore region (root directory `backend/`), close to both Indian users and the Supabase database in Tokyo. Build: `npm ci --include=dev && npm run build && npm run ingest` (the RAG index is built at deploy time); start: `npm start`; health check: `/api/health`. Auto-deploys on pushes to `main` that touch `backend/**`. Env vars are set in the Render dashboard (`DATABASE_URL`, `DB_SSL=true`, `JWT_SECRET`, `GROQ_API_KEY`, `CORS_ORIGIN`/`PUBLIC_URL` = the frontend URL, `NODE_ENV=production`).
+- **Backend — Render** web service `intervu-api` in the Singapore region (root directory `backend/`), close to both Indian users and the Supabase database in Tokyo. Build: `npm ci --include=dev && npm run build && npm run ingest` (the RAG index is built at deploy time); start: `npm start`; health check: `/api/health` (liveness only, so a database outage returns 503s instead of Render withholding all traffic; use `/api/health/db` to check the database too). Auto-deploys on pushes to `main` that touch `backend/**`. Env vars are set in the Render dashboard (`DATABASE_URL`, `DB_SSL=true`, `JWT_SECRET`, `GROQ_API_KEY`, `CORS_ORIGIN`/`PUBLIC_URL` = the frontend URL, `NODE_ENV=production`).
 - **Frontend — Vercel** project `intervu`, deployed from `frontend/` with `vercel deploy --prod`. `frontend/vercel.json` proxies `/api/*` to the Render backend, so the frontend and API share one origin and the auth cookie works without CORS. If the backend URL changes, update it there.
-- **Database — Supabase** Postgres, connected via `DATABASE_URL` (session pooler connection string). Apply the schema with `npm run db:init` from `backend/` with that URL in `.env`.
+- **Database — Supabase** Postgres, connected via `DATABASE_URL` (session pooler connection string). Apply the schema with `npm run db:init` from `backend/` with that URL in `.env` (safe to re-run). Supabase pauses free-tier projects after about a week without activity; if `/api/health/db` returns 503, restore the project from the Supabase dashboard.
 
 ## Security notes
 
@@ -520,10 +520,9 @@ Unit tests are colocated with the code they cover (`src/**/*.test.ts`) and run a
 ## Known limitations
 
 - Resumes, company logos, and avatars are stored inline in Postgres (base64 data URLs) — no separate file storage
-- No rate limiting on the login/signup endpoints
+- Login is limited to 10 failed attempts per email every 15 minutes, tracked in memory (resets on restart, not shared across instances); signup isn't rate limited
 - No email verification or password reset — there's no email service. Since email addresses aren't verified, Google sign-in linking (above) trusts that whoever created a password account under an email owns it
 - The AI Resume Assistant's embedding model (~90MB) downloads on first use and is cached under the backend's `node_modules/.cache` — the first `npm run ingest` or `/api/chat` call after a fresh install will be slower while that download happens
 - Resume personalization in `/api/chat` re-extracts and re-parses the candidate's PDF on every chat request rather than caching the extracted text — fine at this scale, but a repeat cost worth caching if usage grows
 - Frontend test coverage is intentionally narrow (pure logic + one representative component test) rather than exhaustive — no tests yet for the data-fetching hooks or full page flows
 - `resumesService` (the resume library — list/upload/view/replace/delete) doesn't have a dedicated test file yet, unlike every other service
-- `npm audit` flags a high-severity issue in `adm-zip` (pulled in transitively via `onnxruntime-node` ← `@huggingface/transformers`). It's exercised only inside `onnxruntime-node`'s own install script — unzipping vendor-provided runtime binaries at `npm ci` time — never by this app's request-handling code, so there's no reachable path from user input. The available fix is a breaking downgrade of `@huggingface/transformers`, not applied yet since it's load-bearing for the whole RAG pipeline
